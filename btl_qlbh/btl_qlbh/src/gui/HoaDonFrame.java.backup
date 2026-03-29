@@ -1,0 +1,243 @@
+package gui;
+
+import dao.*;
+import model.*;
+import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
+import java.awt.*;
+import java.util.Date;
+
+/**
+ * Giao diện quản lý hóa đơn
+ */
+public class HoaDonFrame extends JFrame {
+    private HoaDonDAO hoaDonDAO;
+    private KhachHangDAO khachHangDAO;
+    private NhanVienDAO nhanVienDAO;
+    private SanPhamDAO sanPhamDAO;
+    private DefaultTableModel tableModel;
+    private JTable table;
+    private JTextField txtMaHD, txtTongTien;
+    private JComboBox<KhachHang> cbKhachHang;
+    private JComboBox<NhanVien> cbNhanVien;
+    private JComboBox<SanPham> cbSanPham;
+    private JTextField txtSoLuong;
+
+    public HoaDonFrame(HoaDonDAO hoaDonDAO, KhachHangDAO khachHangDAO,
+                       NhanVienDAO nhanVienDAO, SanPhamDAO sanPhamDAO) {
+        this.hoaDonDAO = hoaDonDAO;
+        this.khachHangDAO = khachHangDAO;
+        this.nhanVienDAO = nhanVienDAO;
+        this.sanPhamDAO = sanPhamDAO;
+        setTitle("Quản lý Hóa đơn");
+        setSize(900, 600);
+        setLocationRelativeTo(null);
+        initUI();
+        loadDanhSach();
+    }
+
+    private void initUI() {
+        JPanel mainPanel = new JPanel(new BorderLayout(10, 10));
+        mainPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+
+        // Panel thông tin hóa đơn
+        JPanel infoPanel = new JPanel(new GridLayout(4, 2, 5, 5));
+        infoPanel.setBorder(BorderFactory.createTitledBorder("Thông tin hóa đơn"));
+
+        infoPanel.add(new JLabel("Mã hóa đơn:"));
+        txtMaHD = new JTextField();
+        infoPanel.add(txtMaHD);
+
+        infoPanel.add(new JLabel("Khách hàng:"));
+        cbKhachHang = new JComboBox<>();
+        for (KhachHang kh : khachHangDAO.getDanhSachKhachHang()) {
+            cbKhachHang.addItem(kh);
+        }
+        infoPanel.add(cbKhachHang);
+
+        infoPanel.add(new JLabel("Nhân viên:"));
+        cbNhanVien = new JComboBox<>();
+        for (NhanVien nv : nhanVienDAO.getDanhSachNhanVien()) {
+            cbNhanVien.addItem(nv);
+        }
+        infoPanel.add(cbNhanVien);
+
+        infoPanel.add(new JLabel("Tổng tiền:"));
+        txtTongTien = new JTextField();
+        txtTongTien.setEditable(false);
+        infoPanel.add(txtTongTien);
+
+        mainPanel.add(infoPanel, BorderLayout.NORTH);
+
+        // Panel chi tiết sản phẩm
+        JPanel detailPanel = new JPanel(new BorderLayout(5, 5));
+        detailPanel.setBorder(BorderFactory.createTitledBorder("Chi tiết sản phẩm"));
+
+        JPanel productPanel = new JPanel(new GridLayout(2, 2, 5, 5));
+
+        productPanel.add(new JLabel("Sản phẩm:"));
+        cbSanPham = new JComboBox<>();
+        for (SanPham sp : sanPhamDAO.getDanhSachSanPham()) {
+            cbSanPham.addItem(sp);
+        }
+        productPanel.add(cbSanPham);
+
+        productPanel.add(new JLabel("Số lượng:"));
+        txtSoLuong = new JTextField();
+        productPanel.add(txtSoLuong);
+
+        detailPanel.add(productPanel, BorderLayout.NORTH);
+
+        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.CENTER));
+        JButton btnThemCT = new JButton("Thêm sản phẩm");
+        btnThemCT.addActionListener(e -> themChiTiet());
+        btnPanel.add(btnThemCT);
+        detailPanel.add(btnPanel, BorderLayout.CENTER);
+
+        // Panel buttons chính
+        JPanel mainButtonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 5, 5));
+
+        JButton btnTaoHD = new JButton("Tạo hóa đơn mới");
+        btnTaoHD.addActionListener(e -> taoHoaDon());
+        mainButtonPanel.add(btnTaoHD);
+
+        JButton btnLuuHD = new JButton("Lưu hóa đơn");
+        btnLuuHD.addActionListener(e -> luuHoaDon());
+        mainButtonPanel.add(btnLuuHD);
+
+        JButton btnXoaHD = new JButton("Xóa hóa đơn");
+        btnXoaHD.addActionListener(e -> xoaHoaDon());
+        mainButtonPanel.add(btnXoaHD);
+
+        JButton btnClear = new JButton("Làm mới");
+        btnClear.addActionListener(e -> clearForm());
+        mainButtonPanel.add(btnClear);
+
+        // Table
+        String[] columns = {"Mã HD", "Khách hàng", "Nhân viên", "Ngày lập", "Tổng tiền"};
+        tableModel = new DefaultTableModel(columns, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+        table = new JTable(tableModel);
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+
+        JScrollPane scrollPane = new JScrollPane(table);
+        JPanel tablePanel = new JPanel(new BorderLayout());
+        tablePanel.add(scrollPane, BorderLayout.CENTER);
+        tablePanel.setBorder(BorderFactory.createTitledBorder("Danh sách hóa đơn"));
+
+        JSplitPane splitPane = new JSplitPane(JSplitPane.VERTICAL_SPLIT,
+            new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, detailPanel, mainButtonPanel),
+            tablePanel);
+        splitPane.setResizeWeight(0.4);
+        mainPanel.add(splitPane, BorderLayout.CENTER);
+
+        add(mainPanel);
+    }
+
+    private void loadDanhSach() {
+        tableModel.setRowCount(0);
+        for (HoaDon hd : hoaDonDAO.getDanhSachHoaDon()) {
+            tableModel.addRow(new Object[]{
+                hd.getMaHoaDon(),
+                hd.getKhachHang().getTenKhachHang(),
+                hd.getNhanVien().getTenNhanVien(),
+                hd.getNgayLap(),
+                hd.getTongTien()
+            });
+        }
+    }
+
+    private void taoHoaDon() {
+        if (!validateInfo()) return;
+
+        String maHD = txtMaHD.getText().trim();
+        if (hoaDonDAO.timKiemTheoMa(maHD) != null) {
+            JOptionPane.showMessageDialog(this, "Mã hóa đơn đã tồn tại!", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        KhachHang kh = (KhachHang) cbKhachHang.getSelectedItem();
+        NhanVien nv = (NhanVien) cbNhanVien.getSelectedItem();
+
+        HoaDon hd = new HoaDon(maHD, kh, nv);
+        hoaDonDAO.themHoaDon(hd);
+        loadDanhSach();
+        JOptionPane.showMessageDialog(this, "Tạo hóa đơn thành công! Vui lòng thêm chi tiết.");
+    }
+
+    private void luuHoaDon() {
+        JOptionPane.showMessageDialog(this, "Lưu hóa đơn thành công!");
+    }
+
+    private void xoaHoaDon() {
+        int selectedRow = table.getSelectedRow();
+        if (selectedRow < 0) {
+            JOptionPane.showMessageDialog(this, "Vui lòng chọn hóa đơn cần xóa!", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        int confirm = JOptionPane.showConfirmDialog(this, "Bạn có chắc muốn xóa hóa đơn này?", "Xác nhận", JOptionPane.YES_NO_OPTION);
+        if (confirm == JOptionPane.YES_OPTION) {
+            hoaDonDAO.xoaHoaDon(selectedRow);
+            loadDanhSach();
+            clearForm();
+            JOptionPane.showMessageDialog(this, "Xóa hóa đơn thành công!");
+        }
+    }
+
+    private void themChiTiet() {
+        int selectedRow = table.getSelectedRow();
+        if (selectedRow < 0) {
+            JOptionPane.showMessageDialog(this, "Vui lòng chọn hóa đơn để thêm chi tiết!", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        SanPham sp = (SanPham) cbSanPham.getSelectedItem();
+        try {
+            int soLuong = Integer.parseInt(txtSoLuong.getText().trim());
+            if (soLuong <= 0) {
+                JOptionPane.showMessageDialog(this, "Số lượng phải lớn hơn 0!", "Lỗi", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+
+            String maHD = tableModel.getValueAt(selectedRow, 0).toString();
+            HoaDon hd = hoaDonDAO.timKiemTheoMa(maHD);
+            if (hd != null) {
+                ChiTietHoaDon ct = new ChiTietHoaDon(sp, soLuong, sp.getDonGia());
+                hd.themChiTiet(ct);
+                txtTongTien.setText(String.valueOf(hd.getTongTien()));
+                loadDanhSach();
+                JOptionPane.showMessageDialog(this, "Thêm chi tiết thành công!");
+            }
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "Số lượng phải là số!", "Lỗi", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void clearForm() {
+        txtMaHD.setText("");
+        txtTongTien.setText("");
+        txtSoLuong.setText("");
+        table.clearSelection();
+    }
+
+    private boolean validateInfo() {
+        if (txtMaHD.getText().trim().isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Vui lòng nhập mã hóa đơn!", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            return false;
+        }
+        if (cbKhachHang.getSelectedItem() == null) {
+            JOptionPane.showMessageDialog(this, "Vui lòng chọn khách hàng!", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            return false;
+        }
+        if (cbNhanVien.getSelectedItem() == null) {
+            JOptionPane.showMessageDialog(this, "Vui lòng chọn nhân viên!", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            return false;
+        }
+        return true;
+    }
+}
